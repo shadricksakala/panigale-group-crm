@@ -67,5 +67,6 @@ CRM data is tenant-scoped and business-unit scoped. Cross-unit access requires e
 - `lib/server/crm.mjs` — CRM tenant, access, and resource logic.
 - `crm-migrations/` — standalone CRM database migrations. `drizzle/0044_panigale_crm.sql` is retained as historical PaniPay deployment context and is not used by the standalone app.
 - `docs/production-operations.md` — D1 point-in-time recovery, maintenance mode, migration, and remaining backup requirements.
+- `docs/team-onboarding.md` — sign-in-first teammate access, unit grants, verification, and offboarding.
 
 See [HANDOFF.md](HANDOFF.md) for the continuation prompt and migration checklist.
