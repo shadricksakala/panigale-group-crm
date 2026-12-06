@@ -9,6 +9,7 @@ interface CloudflareEnv {
   CRM_BOOTSTRAP_OWNER_EMAIL?: string;
   CRM_AI_ENABLED?: string;
   CRM_AI_MODEL?: string;
+  PANIGALE_INFERENCE_API_KEY?: string;
   GOOGLE_OAUTH_CLIENT_ID?: string;
   GOOGLE_OAUTH_CLIENT_SECRET?: string;
   CRM_INTEGRATION_ENCRYPTION_KEY?: string;
@@ -17,7 +18,6 @@ interface CloudflareEnv {
   CRM_SCHEDULED_JOBS_ENABLED?: string;
   CRM_MAILER?: Fetcher;
   CRM_EMAIL?: { send(message: { from: { email: string; name?: string }; to: string; subject: string; text: string }): Promise<unknown> };
-  AI?: Ai;
 }
 
 declare namespace Cloudflare {
