@@ -4,6 +4,8 @@ interface CloudflareEnv {
   CRM_PUBLIC_URL?: string;
   AUTH_ISSUER?: string;
   PANIGALE_AUTH_CLIENT_ID?: string;
+  /** Dedicated Panigale Auth audience for delegated Workbench CRM reads; unset until client registration is verified. */
+  CRM_WORKBENCH_OIDC_CLIENT_ID?: string;
   CRM_BOOTSTRAP_OWNER_EMAIL?: string;
   CRM_AI_ENABLED?: string;
   CRM_AI_MODEL?: string;
