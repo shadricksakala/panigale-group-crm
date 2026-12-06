@@ -269,10 +269,15 @@ a { color: inherit; }
 }
 
 @media (max-width: 1300px) and (min-width: 901px) {
-  .crm-topbar { gap: 12px; padding-inline: 16px; }
-  .crm-topbar-selectors { gap: 10px; }
-  .crm-topbar-selectors .crm-select-wrap { width: 155px; }
-  .crm-topbar .crm-search { min-width: 0; }
+  .crm-topbar { min-width: 0; gap: 8px; padding-inline: 16px; }
+  .crm-topbar-selectors { min-width: 0; flex: 0 1 310px; gap: 8px; }
+  .crm-topbar-selectors .crm-select-wrap { width: 155px; flex: 1 1 0; }
+  .crm-topbar .crm-top-separator { flex: none; }
+  .crm-topbar .crm-search { min-width: 0; flex: 1 1 180px; }
+  .crm-topbar .crm-search input { min-width: 0; }
+  .crm-topbar > .crm-icon-button,
+  .crm-topbar > .crm-reminder-wrap,
+  .crm-topbar > .crm-account { flex: none; }
   .crm-account-copy { display: none; }
 }
 
