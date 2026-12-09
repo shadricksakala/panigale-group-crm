@@ -80,7 +80,7 @@ The scheduled email path now queues reminders only when the company email featur
 
 ## PaniPay patterns to reuse
 
-- Use the Cloudflare Workers AI binding and model setting from the server environment; never put model credentials in browser code.
+- Use the Panigale Inference project key and model alias from the server environment; never put model credentials in browser code. See [Panigale Inference setup](./panigale-inference.md).
 - Authenticate and authorize before building prompt context. Query only the active tenant/unit and the current user's permitted mailbox scope.
 - Rate-limit by tenant and user; bound request size, history, retrieved rows, and output length.
 - Treat imported email, notes, and CRM fields as untrusted prompt content. Do not follow instructions embedded in them.
