@@ -12,17 +12,19 @@
     "typecheck": "tsc --noEmit --incremental false",
     "test:workbench": "node --test tests/workbench-read.test.mjs",
     "test:inference": "node --experimental-strip-types --test tests/panigale-inference.test.mjs",
-    "test": "npm run test:workbench && npm run test:inference && node --test tests/crm-proposals-read.test.mjs",
+    "test": "npm run test:workbench && npm run test:inference && node --test tests/crm-proposals-read.test.mjs tests/crm-mcp-auth.test.mjs tests/crm-mcp-server.test.mjs",
     "deploy": "npm run build && wrangler deploy --config wrangler.production.jsonc",
     "db:apply:local": "wrangler d1 migrations apply panigale-group-crm-production --local --config wrangler.production.jsonc",
     "db:apply:remote": "wrangler d1 migrations apply panigale-group-crm-production --remote --config wrangler.production.jsonc"
   },
   "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
     "lucide-react": "^1.31.0",
-    "next": "16.3.4",
-    "react": "19.2.6",
-    "react-dom": "19.2.6",
-    "recharts": "^3.8.0"
+    "next": "16.5.1",
+    "react": "19.2.9",
+    "react-dom": "19.2.9",
+    "recharts": "^3.8.0",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "1.37.1",
@@ -31,7 +33,9 @@
     "@types/node": "22.19.19",
     "@types/react": "19.2.14",
     "@types/react-dom": "19.2.3",
+    "@vitejs/plugin-react": "^6.3.1",
     "@vitejs/plugin-rsc": "0.5.26",
+    "react-server-dom-webpack": "19.2.9",
     "tailwindcss": "4.2.1",
     "typescript": "5.9.3",
     "vinext": "1.0.0-beta.5",

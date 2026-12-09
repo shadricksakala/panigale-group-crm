@@ -32,6 +32,8 @@ The CRM is a public OIDC client using authorization code with PKCE S256; it does
 
 The CRM requires an ID token with `token_use=id`, the exact issuer and client audience, a valid time window, the login nonce, a stable `sub`, and `email_verified=true`. It then creates its own 14-day CRM session; Panigale Auth cookies are never shared with the CRM. CRM membership and unit access are provisioned separately and do not follow automatically from an Auth account. Identity sign-in and email delivery still require the Panigale Auth staging flow to pass its own release checks.
 
+Codex can connect to the CRM's bearer-authenticated MCP endpoint. Each person must create and manage their own key in `/crm/mcp`; keys inherit existing CRM grants and are never emailed. See [Codex MCP setup](docs/codex-mcp.md).
+
 ## Local setup
 
 1. Install Node 22.13 or newer and dependencies with `npm ci`.
@@ -67,6 +69,7 @@ CRM data is tenant-scoped and business-unit scoped. Cross-unit access requires e
 - `lib/server/crm.mjs` — CRM tenant, access, and resource logic.
 - `crm-migrations/` — standalone CRM database migrations. `drizzle/0044_panigale_crm.sql` is retained as historical PaniPay deployment context and is not used by the standalone app.
 - `docs/production-operations.md` — D1 point-in-time recovery, maintenance mode, migration, and remaining backup requirements.
+- `docs/codex-mcp.md` — Codex MCP connection, personal key lifecycle, tools, and access boundaries.
 - `docs/team-onboarding.md` — sign-in-first teammate access, unit grants, verification, and offboarding.
 
 See [HANDOFF.md](HANDOFF.md) for the continuation prompt and migration checklist.
