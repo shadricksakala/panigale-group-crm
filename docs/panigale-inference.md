@@ -12,4 +12,6 @@ The CRM relationship assistant and shared-inbox email drafter call Panigale Infe
 
 The CRM sends non-streaming OpenAI-compatible chat completion requests to `POST /v1/chat/completions`. Gateway failures are logged without request or response content. The existing CRM authorization, unit scoping, rate limits, response filtering, and human approval steps remain in the application.
 
+Until `PANIGALE_INFERENCE_API_KEY` is configured, CRM AI keeps using its existing Cloudflare Workers AI binding and the `CRM_AI_FALLBACK_MODEL`. Once a Panigale project key is configured, CRM uses the `kimi-k3` project alias. If that configured provider returns an error, CRM fails the request without sending the prompt to another provider.
+
 For a local deployment, provide a separate development key through a local secret mechanism. Never reuse the production project key locally.

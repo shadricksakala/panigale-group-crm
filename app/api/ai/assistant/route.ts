@@ -2,10 +2,10 @@ import { env } from "cloudflare:workers";
 import { assertCrmMutation, getPanigaleCrmUser } from "../../../../lib/server/panigale-auth.mjs";
 import { crmContext } from "../../../../lib/server/crm.mjs";
 import { containsCrmSecret, crmAssistantContext, parseCrmAssistantResponse } from "../../../../lib/server/crm-ai.mjs";
-import { panigaleChatCompletion } from "../../../../lib/server/panigale-inference";
+import { isPanigaleInferenceAvailable, panigaleChatCompletion } from "../../../../lib/server/panigale-inference";
 
 const json = (data: unknown, status = 200) => Response.json(data, { status, headers: { "cache-control": "no-store" } });
-const assistantAvailable = () => env.CRM_AI_ENABLED === "true" && Boolean(env.PANIGALE_INFERENCE_API_KEY?.trim());
+const assistantAvailable = () => env.CRM_AI_ENABLED === "true" && isPanigaleInferenceAvailable(env);
 
 function restoreAssistantMessage(row: Record<string, unknown>) {
   const id = String(row.id || ""), role = String(row.role || ""), content = String(row.content || ""), created_at = String(row.created_at || "");
@@ -76,7 +76,7 @@ export async function POST(request: Request) {
     const { user, context } = await authenticate(request, tenantId);
     if (!context.unitIds.includes(unitId)) return json({ error: "Choose a business unit you can access." }, 403);
     if (env.CRM_AI_ENABLED !== "true") return json({ error: "CRM AI is not enabled on this deployment yet." }, 503);
-    if (!env.PANIGALE_INFERENCE_API_KEY) return json({ error: "CRM AI is not available on this deployment." }, 503);
+    if (!isPanigaleInferenceAvailable(env)) return json({ error: "CRM AI is not available on this deployment." }, 503);
     const rate = await env.CRM_DB.prepare(`INSERT INTO crm_ai_rate_limits(tenant_id,user_id,window_started_at,request_count) VALUES(?,?,CURRENT_TIMESTAMP,1)
       ON CONFLICT(tenant_id,user_id) DO UPDATE SET
         request_count=CASE WHEN window_started_at<=datetime('now','-1 hour') THEN 1 ELSE request_count+1 END,

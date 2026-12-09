@@ -11,6 +11,8 @@
     "start": "wrangler dev --config dist/server/wrangler.json --local --persist-to .wrangler/state --ip 127.0.0.1 --inspector-port 0",
     "typecheck": "tsc --noEmit --incremental false",
     "test:workbench": "node --test tests/workbench-read.test.mjs",
+    "test:inference": "node --experimental-strip-types --test tests/panigale-inference.test.mjs",
+    "test": "npm run test:workbench && npm run test:inference",
     "deploy": "npm run build && wrangler deploy --config wrangler.production.jsonc",
     "db:apply:local": "wrangler d1 migrations apply panigale-group-crm-production --local --config wrangler.production.jsonc",
     "db:apply:remote": "wrangler d1 migrations apply panigale-group-crm-production --remote --config wrangler.production.jsonc"

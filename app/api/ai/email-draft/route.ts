@@ -2,7 +2,7 @@ import { env } from "cloudflare:workers";
 import { assertCrmMutation, getPanigaleCrmUser } from "../../../../lib/server/panigale-auth.mjs";
 import { crmContext } from "../../../../lib/server/crm.mjs";
 import { containsCrmSecret, sanitizeCrmAssistantText } from "../../../../lib/server/crm-ai.mjs";
-import { panigaleChatCompletion } from "../../../../lib/server/panigale-inference";
+import { isPanigaleInferenceAvailable, panigaleChatCompletion } from "../../../../lib/server/panigale-inference";
 
 const json = (data: unknown, status = 200) => Response.json(data, { status, headers: { "cache-control": "no-store" } });
 const emailPattern = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/;
@@ -28,7 +28,7 @@ export async function POST(request: Request) {
     const context = await crmContext(env.CRM_DB, user.id, tenantId);
     if (!context.tenant || !context.unitIds.includes(unitId)) return json({ error: "Choose a business unit you can access." }, 403);
     if (env.CRM_AI_ENABLED !== "true") return json({ error: "CRM AI is not enabled on this deployment." }, 503);
-    if (!env.PANIGALE_INFERENCE_API_KEY) return json({ error: "CRM AI is not available on this deployment." }, 503);
+    if (!isPanigaleInferenceAvailable(env)) return json({ error: "CRM AI is not available on this deployment." }, 503);
 
     const message = await env.CRM_DB.prepare(`SELECT m.id,m.from_email,m.subject,m.body_text,m.snippet,m.direction,c.email mailbox_email
       FROM crm_email_messages m JOIN crm_google_connections c ON c.id=m.connection_id AND c.tenant_id=m.tenant_id AND c.unit_id=m.unit_id
