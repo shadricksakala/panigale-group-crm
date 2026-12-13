@@ -48,6 +48,71 @@ test("Auth gateway MCP discovery exposes only the granted CRM operations", async
   }
 });
 
+test("Auth gateway context returns only the mapped tenant membership", async () => {
+  const memberships = [
+    { tenant_id: "tenant-a", tenant_name: "Workspace A", slug: "workspace-a", role: "member" },
+    { tenant_id: "tenant-b", tenant_name: "Workspace B", slug: "workspace-b", role: "superadmin" },
+  ];
+  const db = {
+    prepare(sql) {
+      return {
+        bind() { return this; },
+        async all() {
+          return { results: sql.includes("FROM crm_memberships") ? memberships : [] };
+        },
+      };
+    },
+  };
+  const user = {
+    id: "user-1", name: "Owner", email: "owner@example.com",
+    mcpGateway: { agentId: "agent-1", organizationId: "tenant-a", toolNames: ["crm_get_context"] },
+  };
+  const server = createCrmMcpServer(db, user, false, user.mcpGateway.toolNames);
+  const client = new Client({ name: "crm-auth-tenant-test", version: "1.0.0" });
+  const [serverTransport, clientTransport] = InMemoryTransport.createLinkedPair();
+  try {
+    await server.connect(serverTransport);
+    await client.connect(clientTransport);
+    const result = await client.callTool({ name: "crm_get_context", arguments: { tenantId: "tenant-a" } });
+    const context = JSON.parse(result.content[0].text);
+    assert.equal(context.tenant.id, "tenant-a");
+    assert.deepEqual(context.memberships, [{ id: "tenant-a", name: "Workspace A", slug: "workspace-a", role: "member" }]);
+  } finally {
+    await client.close();
+    await server.close();
+  }
+});
+
+test("user-scoped CRM context retains the user's existing workspace list", async () => {
+  const memberships = [
+    { tenant_id: "tenant-a", tenant_name: "Workspace A", slug: "workspace-a", role: "member" },
+    { tenant_id: "tenant-b", tenant_name: "Workspace B", slug: "workspace-b", role: "superadmin" },
+  ];
+  const db = {
+    prepare(sql) {
+      return {
+        bind() { return this; },
+        async all() {
+          return { results: sql.includes("FROM crm_memberships") ? memberships : [] };
+        },
+      };
+    },
+  };
+  const server = createCrmMcpServer(db, { id: "user-1", name: "Owner", email: "owner@example.com" });
+  const client = new Client({ name: "crm-personal-context-test", version: "1.0.0" });
+  const [serverTransport, clientTransport] = InMemoryTransport.createLinkedPair();
+  try {
+    await server.connect(serverTransport);
+    await client.connect(clientTransport);
+    const result = await client.callTool({ name: "crm_get_context", arguments: {} });
+    const context = JSON.parse(result.content[0].text);
+    assert.deepEqual(context.memberships.map(membership => membership.id), ["tenant-a", "tenant-b"]);
+  } finally {
+    await client.close();
+    await server.close();
+  }
+});
+
 test("CRM MCP works over stateless Streamable HTTP for Codex clients", async () => {
   const db = {
     prepare() {

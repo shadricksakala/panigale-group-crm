@@ -1,0 +1,421 @@
+openapi: 3.1.0
+info:
+  title: Panigale CRM MCP API
+  version: 1.0.0
+  description: >-
+    Streamable HTTP MCP contract for PANI-CRM. Auth assertions are bound to one
+    CRM tenant and an exact tool allowlist. CRM continues to enforce active
+    identity, workspace membership, unit access, financial visibility, roles,
+    validation, and audit behavior. MCP eligibility here describes technical
+    capability; it does not approve an Auth operation or organization grant.
+servers:
+  - url: https://crm.panigale.tech
+paths:
+  /api/mcp:
+    post:
+      operationId: panigale_crm_mcp
+      summary: Send a stateless MCP JSON-RPC request
+      description: >-
+        The endpoint accepts initialize, tools/list, and tools/call requests.
+        Request bodies are limited to 512 KiB. Central Auth write calls require
+        an Idempotency-Key; personal-key behavior remains unchanged.
+      security:
+        - crmBearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/JsonRpcRequest'
+      responses:
+        '200':
+          description: MCP JSON-RPC response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JsonRpcResponse'
+        '400':
+          description: Invalid JSON-RPC request or missing write idempotency key
+        '401':
+          description: Missing, invalid, expired, or revoked bearer credential
+          headers:
+            WWW-Authenticate:
+              schema:
+                type: string
+        '403':
+          description: Identity, tenant, workspace, or tool grant is not authorized
+        '409':
+          description: Idempotency key conflict or unresolved prior write outcome
+        '413':
+          description: Request body exceeds 512 KiB
+        '503':
+          description: CRM MCP is unavailable or not configured
+    get:
+      summary: Unsupported transport method
+      responses:
+        '405':
+          description: Use POST for MCP requests
+    delete:
+      summary: Unsupported transport method
+      responses:
+        '405':
+          description: Use POST for MCP requests
+components:
+  securitySchemes:
+    crmBearer:
+      type: http
+      scheme: bearer
+      bearerFormat: Panigale Auth access token or user-scoped CRM MCP key
+  schemas:
+    JsonRpcRequest:
+      type: object
+      required: [jsonrpc, method]
+      properties:
+        jsonrpc:
+          const: '2.0'
+        id:
+          oneOf:
+            - type: string
+            - type: integer
+        method:
+          type: string
+        params:
+          type: object
+          properties:
+            name:
+              type: string
+            arguments:
+              type: object
+              additionalProperties: true
+      additionalProperties: true
+    JsonRpcResponse:
+      type: object
+      properties:
+        jsonrpc:
+          const: '2.0'
+        id:
+          oneOf:
+            - type: string
+            - type: integer
+            - type: 'null'
+        result:
+          $ref: '#/components/schemas/McpJsonRpcResult'
+        error:
+          type: object
+          properties:
+            code:
+              type: integer
+            message:
+              type: string
+            data: {}
+      additionalProperties: true
+    McpToolResult:
+      type: object
+      required: [content]
+      properties:
+        content:
+          type: array
+          items:
+            type: object
+            required: [type, text]
+            properties:
+              type:
+                const: text
+              text:
+                type: string
+        isError:
+          type: boolean
+    McpJsonRpcResult:
+      oneOf:
+        - $ref: '#/components/schemas/McpToolResult'
+        - $ref: '#/components/schemas/ToolsListResult'
+        - $ref: '#/components/schemas/InitializeResult'
+    ToolsListResult:
+      type: object
+      required: [tools]
+      properties:
+        tools:
+          type: array
+          items:
+            type: object
+            required: [name, description, inputSchema]
+            properties:
+              name:
+                type: string
+              description:
+                type: string
+              inputSchema:
+                type: object
+    InitializeResult:
+      type: object
+      required: [protocolVersion, capabilities, serverInfo]
+      properties:
+        protocolVersion:
+          type: string
+        capabilities:
+          type: object
+        serverInfo:
+          type: object
+          required: [name, version]
+          properties:
+            name:
+              type: string
+            version:
+              type: string
+    TenantId:
+      type: string
+    ResourceId:
+      type: string
+      minLength: 1
+      maxLength: 100
+    ConfirmedWrite:
+      type: boolean
+      const: true
+x-panigale-mcp:
+  transport: streamable_http
+  endpoint: /api/mcp
+  maxRequestBodyBytes: 524288
+  auth:
+    issuer: https://auth.panigale.tech
+    audience: PANIGALE_AUTH_CLIENT_ID
+    tokenUse: access
+    acceptedCredentials:
+      - Panigale Auth RS256 access token
+      - User-scoped pg_crm_mcp_ key
+    centralAssertion:
+      tenantClaim: mcp_organization_id
+      toolAllowlistClaim: mcp_tool_names
+      lifetimeSeconds: 60
+  responseSchema:
+    $ref: '#/components/schemas/McpToolResult'
+  tools:
+    - operationId: crm_get_context
+      title: Get workspace context
+      method: POST
+      path: /api/mcp
+      permission: workspace:read
+      accessClass: read
+      organizationContext: true
+      mcpEligible: true
+      inputSchema:
+        type: object
+        properties:
+          tenantId:
+            $ref: '#/components/schemas/TenantId'
+    - operationId: crm_list_records
+      title: List CRM records
+      method: POST
+      path: /api/mcp
+      permission: records:read
+      accessClass: read
+      organizationContext: true
+      mcpEligible: true
+      inputSchema:
+        type: object
+        required: [resource]
+        properties:
+          resource:
+            type: string
+            enum: [companies, contacts, leads, activities, projects, milestones, deliverables, project_risks, proposals, proposal_templates, documents, invoices, payments, units, stages, members, project_members, proposal_versions, document_versions, document_access, dashboard, reports]
+          tenantId:
+            $ref: '#/components/schemas/TenantId'
+          unitId:
+            $ref: '#/components/schemas/ResourceId'
+          query:
+            type: string
+            maxLength: 200
+          limit:
+            type: integer
+            minimum: 1
+            maximum: 100
+          documentGroupId:
+            type: string
+    - operationId: crm_create_record
+      title: Create a CRM record
+      method: POST
+      path: /api/mcp
+      permission: records:write
+      accessClass: write
+      organizationContext: true
+      mcpEligible: true
+      requiresConfirmation: true
+      requiresIdempotencyKeyForCentralGateway: true
+      inputSchema:
+        type: object
+        required: [resource, data, confirm]
+        properties:
+          resource:
+            type: string
+            enum: [companies, contacts, leads, activities, projects, milestones, deliverables, project_risks, proposals, proposal_templates, invoices, payments]
+          tenantId:
+            $ref: '#/components/schemas/TenantId'
+          data:
+            type: object
+            additionalProperties: true
+          confirm:
+            $ref: '#/components/schemas/ConfirmedWrite'
+    - operationId: crm_update_record
+      title: Update a CRM record
+      method: POST
+      path: /api/mcp
+      permission: records:write
+      accessClass: write
+      organizationContext: true
+      mcpEligible: true
+      requiresConfirmation: true
+      requiresIdempotencyKeyForCentralGateway: true
+      inputSchema:
+        type: object
+        required: [resource, id, changes, confirm]
+        properties:
+          resource:
+            type: string
+            enum: [companies, contacts, leads, activities, projects, milestones, deliverables, project_risks, proposals, proposal_templates, invoices]
+          tenantId:
+            $ref: '#/components/schemas/TenantId'
+          id:
+            $ref: '#/components/schemas/ResourceId'
+          changes:
+            type: object
+            additionalProperties: true
+          confirm:
+            $ref: '#/components/schemas/ConfirmedWrite'
+    - operationId: crm_archive_record
+      title: Archive a CRM record
+      method: POST
+      path: /api/mcp
+      permission: records:archive
+      accessClass: write
+      organizationContext: true
+      mcpEligible: true
+      requiresConfirmation: true
+      requiresIdempotencyKeyForCentralGateway: true
+      inputSchema:
+        type: object
+        required: [resource, id, confirm]
+        properties:
+          resource:
+            type: string
+            enum: [companies, contacts, leads, activities, projects, proposals, proposal_templates, documents, invoices, project_risks]
+          tenantId:
+            $ref: '#/components/schemas/TenantId'
+          id:
+            $ref: '#/components/schemas/ResourceId'
+          confirm:
+            $ref: '#/components/schemas/ConfirmedWrite'
+    - operationId: crm_manage_pipeline_stage
+      title: Manage pipeline stages
+      method: POST
+      path: /api/mcp
+      permission: pipeline:manage
+      accessClass: write
+      organizationContext: true
+      mcpEligible: true
+      requiresConfirmation: true
+      requiresIdempotencyKeyForCentralGateway: true
+      inputSchema:
+        type: object
+        required: [action, confirm]
+        properties:
+          action:
+            type: string
+            enum: [create, update, archive]
+          tenantId:
+            $ref: '#/components/schemas/TenantId'
+          id:
+            type: string
+          data:
+            type: object
+            additionalProperties: true
+          confirm:
+            $ref: '#/components/schemas/ConfirmedWrite'
+    - operationId: crm_manage_team_access
+      title: Manage CRM member and unit access
+      method: POST
+      path: /api/mcp
+      permission: team:manage
+      accessClass: write
+      organizationContext: true
+      mcpEligible: true
+      requiresConfirmation: true
+      requiresIdempotencyKeyForCentralGateway: true
+      inputSchema:
+        type: object
+        required: [action, confirm]
+        properties:
+          action:
+            type: string
+            enum: [grant, revoke]
+          tenantId:
+            $ref: '#/components/schemas/TenantId'
+          email:
+            type: string
+            format: email
+          userId:
+            type: string
+          role:
+            type: string
+            enum: [superadmin, unit_manager, member]
+          unitIds:
+            type: array
+            items:
+              type: string
+          financialUnitIds:
+            type: array
+            items:
+              type: string
+          confirm:
+            $ref: '#/components/schemas/ConfirmedWrite'
+    - operationId: crm_replace_project_team
+      title: Replace project membership
+      method: POST
+      path: /api/mcp
+      permission: projects:manage
+      accessClass: write
+      organizationContext: true
+      mcpEligible: true
+      requiresConfirmation: true
+      requiresIdempotencyKeyForCentralGateway: true
+      inputSchema:
+        type: object
+        required: [projectId, userIds, confirm]
+        properties:
+          tenantId:
+            $ref: '#/components/schemas/TenantId'
+          projectId:
+            type: string
+            minLength: 1
+            maxLength: 100
+          userIds:
+            type: array
+            maxItems: 100
+            items:
+              type: string
+          confirm:
+            $ref: '#/components/schemas/ConfirmedWrite'
+    - operationId: crm_manage_business_unit
+      title: Create or deactivate a business unit
+      method: POST
+      path: /api/mcp
+      permission: business_units:manage
+      accessClass: write
+      organizationContext: true
+      mcpEligible: true
+      requiresConfirmation: true
+      requiresIdempotencyKeyForCentralGateway: true
+      inputSchema:
+        type: object
+        required: [action, confirm]
+        properties:
+          action:
+            type: string
+            enum: [create, deactivate]
+          tenantId:
+            $ref: '#/components/schemas/TenantId'
+          unitId:
+            type: string
+          data:
+            type: object
+            additionalProperties: true
+          confirm:
+            $ref: '#/components/schemas/ConfirmedWrite'
