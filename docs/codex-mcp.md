@@ -1,6 +1,14 @@
 # Connect Codex to Panigale CRM
 
-The CRM provides a Streamable HTTP MCP endpoint at `https://crm.panigale.tech/api/mcp`. It supports Codex bearer-token authentication and exposes core CRM records, reports, pipeline, team access, project membership, and business-unit tools.
+The CRM provides a Streamable HTTP MCP endpoint at `https://crm.panigale.tech/api/mcp`. It accepts either an existing CRM MCP key or a Panigale Auth OIDC **access token** in `Authorization: Bearer <token>`. It exposes core CRM records, reports, pipeline, team access, project membership, and business-unit tools.
+
+## Use a Panigale Auth access token
+
+The MCP validates Auth access-token signature, issuer, audience, expiry, not-before and token-use claims against Panigale Auth's RS256 JWKS endpoint. The token issuer must match `AUTH_ISSUER` and its audience must exactly match `PANIGALE_AUTH_CLIENT_ID`. These public configuration values are already present in `wrangler.production.jsonc`; no private key or client secret is needed by CRM. The token's issuer and subject are mapped to an active local CRM account, then every operation continues to check CRM workspace membership, business-unit access, financial visibility, and role permissions. Central Auth assertions additionally carry the exact granted CRM tool names and one mapped tenant ID; CRM filters discovery to that tool list and binds every call to that tenant. An Auth identity without an active CRM account receives HTTP 403; an invalid, expired, wrong-issuer, or wrong-audience token receives HTTP 401. Workspace membership or central-grant failures receive HTTP 403 before tool execution.
+
+Central gateway write calls require an `Idempotency-Key`. CRM hashes the key and canonical request, stores the redacted MCP result, and replays it for a same-key/same-request retry without running the write again. Reusing a key with different arguments returns HTTP 409. A call left in `processing` after an uncertain response also returns 409 rather than risking a duplicate mutation; inspect CRM activity before deciding whether a new key is appropriate. This behavior applies to Auth gateway assertions; direct personal-key MCP behavior is unchanged.
+
+Send an Auth `access_token`, never an ID token or refresh token. Panigale Auth access tokens expire after five minutes. The caller must obtain a fresh access token through its authorized OIDC flow after expiry; this MCP endpoint does not exchange or refresh tokens. Keep the token in the MCP client's supported secret store or short-lived process environment, and never write it to source, logs, or a persistent plaintext config file. The existing personal CRM MCP-key flow remains available for clients that need its 90-day user-managed key behavior.
 
 ## Create a personal key
 

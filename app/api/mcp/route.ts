@@ -1,7 +1,8 @@
 import { env } from "cloudflare:workers";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
-import { authenticateCrmMcpToken } from "../../../lib/server/crm-mcp-auth.mjs";
+import { authenticateCrmMcpToken, requireCrmMcpWorkspacePermission } from "../../../lib/server/crm-mcp-auth.mjs";
 import { createCrmMcpServer } from "../../../lib/server/crm-mcp.mjs";
+import { handleCrmMcpGatewayIdempotency } from "../../../lib/server/crm-mcp-idempotency.mjs";
 
 function errorResponse(error: unknown) {
   if (error instanceof Response) {
@@ -35,15 +36,16 @@ export async function POST(request: Request) {
       return Response.json({ error: "Untrusted MCP request host." }, { status: 403, headers: { "cache-control": "no-store" } });
     }
 
-    const user = await authenticateCrmMcpToken(env.CRM_DB, request);
-    const server = createCrmMcpServer(env.CRM_DB, user, env.CRM_READ_ONLY_MODE === "true");
+    const user = await authenticateCrmMcpToken(env.CRM_DB, request, env);
+    const authorizedRequest = await requireCrmMcpWorkspacePermission(env.CRM_DB, user, request) || request;
+    const server = createCrmMcpServer(env.CRM_DB, user, env.CRM_READ_ONLY_MODE === "true", user.mcpGateway?.toolNames || null);
     const transport = new WebStandardStreamableHTTPServerTransport({
       sessionIdGenerator: undefined,
       enableJsonResponse: true,
       maxRequestBodySize: 512 * 1024,
     });
     await server.connect(transport);
-    const response = await transport.handleRequest(request);
+    const response = await handleCrmMcpGatewayIdempotency(env.CRM_DB, user, authorizedRequest, (requestToDispatch: Request) => transport.handleRequest(requestToDispatch));
     const headers = new Headers(response.headers);
     headers.set("cache-control", "no-store");
     return new Response(response.body, { status: response.status, statusText: response.statusText, headers });

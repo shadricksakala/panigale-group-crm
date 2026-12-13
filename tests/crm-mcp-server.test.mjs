@@ -33,6 +33,21 @@ test("CRM MCP advertises scoped read, record, team, pipeline, and unit tools", a
   }
 });
 
+test("Auth gateway MCP discovery exposes only the granted CRM operations", async () => {
+  const server = createCrmMcpServer({}, { id: "user-1", name: "Owner", email: "owner@example.com" }, false, ["crm_get_context", "crm_list_records"]);
+  const client = new Client({ name: "crm-auth-gateway-test", version: "1.0.0" });
+  const [serverTransport, clientTransport] = InMemoryTransport.createLinkedPair();
+  try {
+    await server.connect(serverTransport);
+    await client.connect(clientTransport);
+    const { tools } = await client.listTools();
+    assert.deepEqual(tools.map(tool => tool.name).sort(), ["crm_get_context", "crm_list_records"]);
+  } finally {
+    await client.close();
+    await server.close();
+  }
+});
+
 test("CRM MCP works over stateless Streamable HTTP for Codex clients", async () => {
   const db = {
     prepare() {
